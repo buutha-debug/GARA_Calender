@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GARA: INFINITE_GRID_v7</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#000000">
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+        :root {
+            --bg: #000000;
+            --surface: #0a0a0a;
+            --border: #1a1a1a;
+            --text-main: #444;
+            --text-bright: #eee;
+            --accent: #ff0000; 
+            --zoom: 6px; 
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            scrollbar-width: none;
+        }
+        *::-webkit-scrollbar { display: none; }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            font-family: 'Space Mono', monospace;
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        [contenteditable="true"] { display: inline-block; cursor: text; }
+        [contenteditable="true"]:focus { outline: none; background: #111; color: #fff; }
+
+        .header {
+            padding: 15px; border-bottom: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center;
+            background: var(--bg); z-index: 10;
+        }
+
+        .date-group { display: flex; flex-direction: column; }
+        #real-time { color: var(--text-bright); font-size: 1rem; font-weight: bold; }
+        #real-date { font-size: 0.6rem; opacity: 0.5; margin-top: 2px; }
+
+        .blackpoints-group { text-align: right; }
+        .bp-label { font-size: 0.5rem; text-transform: uppercase; letter-spacing: 2px; color: var(--accent); }
+        #bp-counter { font-size: 1.2rem; color: var(--accent); font-weight: bold; font-variant-numeric: tabular-nums; }
+
+        .nav-tabs { 
+            display: flex; border-bottom: 1px solid var(--border); 
+            background: #050505; overflow-x: auto;
+        }
+        .tab-btn {
+            flex: 1; min-width: 80px; background: transparent; color: var(--text-main);
+            border: none; padding: 12px 5px; cursor: pointer; text-transform: uppercase; font-size: 0.6rem; font-family: inherit;
+        }
+        .tab-btn.active { color: var(--accent); border-bottom: 2px solid var(--accent); }
+
+        .view-container { flex: 1; overflow-y: auto; padding: 15px; display: none; }
+        .view-container.active { display: block; }
+
+        .grid-controls {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 8px 15px; background: #080808; border-bottom: 1px solid var(--border);
+            font-size: 0.6rem;
+        }
+        .zoom-slider { width: 80px; accent-color: var(--accent); }
+
+        #view-grid { padding: 5px; position: relative; }
+        .infinite-grid {
+            display: flex; flex-wrap: wrap; gap: 1px; justify-content: flex-start;
+        }
+        .day-block {
+            width: var(--zoom); height: var(--zoom); background: #111; position: relative; cursor: pointer;
+        }
+        .day-block.passed { background: #222; }
+        .day-block.current { background: var(--accent); box-shadow: 0 0 5px var(--accent); z-index: 5; }
+        .day-block.has-mission::after {
+            content: ""; position: absolute; top: 0; right: 0; width: 30%; height: 30%; background: #fff;
+        }
+
+        /* --- SIDE BY SIDE MISSIONS --- */
+        .cycles-layout { display: flex; gap: 20px; }
+        .cycle-column { flex: 1; }
+        @media (max-width: 600px) { .cycles-layout { flex-direction: column; } }
+
+        .mission-group { margin-bottom: 25px; }
+        .mission-group h3 { 
+            font-size: 0.8rem; color: var(--accent); border-bottom: 1px solid #222; 
+            padding-bottom: 5px; margin-bottom: 10px;
+        }
+
+        /* --- NEW CYCLE TRACKER SYSTEM --- */
+        .tracker-card {
+            background: #080808; border: 1px solid #111; padding: 10px; margin-bottom: 15px;
+        }
+        .tracker-header {
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+        }
+        .tracker-title { font-size: 0.7rem; color: #fff; flex-grow: 1; }
+        .tracker-controls { display: flex; align-items: center; gap: 8px; }
+        .tracker-btn {
+            background: #111; border: 1px solid #333; color: #fff; 
+            padding: 4px 10px; cursor: pointer; font-family: inherit; font-size: 0.8rem;
+        }
+        .tracker-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+        .tracker-grid {
+            display: grid; gap: 4px;
+        }
+        .tracker-sq {
+            width: 100%; aspect-ratio: 1/1; background: #111; border: 1px solid #222;
+        }
+        .tracker-sq.filled {
+            background: var(--accent); border-color: var(--accent); box-shadow: 0 0 5px var(--accent);
+        }
+
+        .btn-style {
+            width: 100%; padding: 12px; margin-bottom: 10px; background: transparent;
+            border: 1px solid #333; color: var(--text-bright); cursor: pointer; font-family: inherit;
+            font-size: 0.75rem; text-transform: uppercase;
+        }
+
+        .modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95); z-index: 1000;
+            display: flex; align-items: center; justify-content: center; padding: 20px;
+        }
+        .hidden { display: none !important; }
+        .modal-content {
+            width: 100%; max-width: 500px; background: var(--surface);
+            border: 1px solid var(--border); padding: 25px; text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="date-group">
+            <span id="real-time">00:00:00</span>
+            <span id="real-date" contenteditable="true" onblur="saveLabel('dateHeader', this.innerText)">SYSTEM_TIME</span>
+        </div>
+        <div class="blackpoints-group">
+            <div id="label-bp" contenteditable="true" class="bp-label" onblur="saveLabel('bp', this.innerText)">BLACKPOINTS</div>
+            <div id="bp-counter">000000000</div>
+        </div>
+    </div>
+
+    <div class="nav-tabs" id="main-tabs">
+        <button id="tab-grid" class="tab-btn active" contenteditable="true" onclick="switchTab('grid')" onblur="saveLabel('tabGrid', this.innerText)">GRID</button>
+        <button id="tab-cycle" class="tab-btn" contenteditable="true" onclick="switchTab('cycle')" onblur="saveLabel('tabCycle', this.innerText)">CYCLES</button>
+        <button id="tab-logs" class="tab-btn" contenteditable="true" onclick="switchTab('logs')" onblur="saveLabel('tabLogs', this.innerText)">LOGS</button>
+        <button id="tab-system" class="tab-btn" contenteditable="true" onclick="switchTab('system')" onblur="saveLabel('tabSystem', this.innerText)">SYSTEM</button>
+    </div>
+
+    <div class="grid-controls">
+        <span id="label-grid" contenteditable="true" onblur="saveLabel('grid', this.innerText)">LIFE_GRID</span>
+        <div style="display:flex; align-items:center; gap:10px;">
+            <button onclick="scrollToToday()" style="background:none; border:1px solid var(--accent); color:var(--accent); font-size:0.5rem; padding:4px 8px; cursor:pointer;" id="btn-today" contenteditable="true" onblur="saveLabel('btnToday', this.innerText)">TODAY</button>
+            <span id="label-zoom" contenteditable="true" onblur="saveLabel('zoom', this.innerText)">ZOOM</span>
+            <input type="range" class="zoom-slider" min="2" max="25" value="6" oninput="updateZoom(this.value)">
+        </div>
+    </div>
+
+    <div id="view-grid" class="view-container active">
+        <div class="infinite-grid" id="main-grid"></div>
+    </div>
+
+    <div id="view-cycle" class="view-container">
+        <div class="cycles-layout">
+            <div class="cycle-column">
+                <div class="mission-group">
+                    <h3 contenteditable="true" id="label-10d" onblur="saveLabel('d10', this.innerText)">10_DAYS_MISSION</h3>
+                    <button class="btn-style" onclick="addCycleTracker('decad')">[+] NEW_MISSION_TRACKER</button>
+                    <div id="decad-trackers"></div>
+                </div>
+            </div>
+            <div class="cycle-column">
+                <div class="mission-group">
+                    <h3 contenteditable="true" id="label-100d" onblur="saveLabel('d100', this.innerText)">100_DAYS_MISSION</h3>
+                    <button class="btn-style" onclick="addCycleTracker('centum')">[+] NEW_MISSION_TRACKER</button>
+                    <div id="centum-trackers"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-logs" class="view-container">
+        <h3 contenteditable="true" id="label-logs" onblur="saveLabel('logs', this.innerText)">LOGS_ARCHIVE</h3>
+        <div id="global-log"></div>
+    </div>
+
+    <div id="view-system" class="view-container">
+        <h3 contenteditable="true" id="label-system" onblur="saveLabel('system', this.innerText)">CORE_SYSTEM</h3>
+        <div style="margin-bottom:20px; text-align:left;">
+            <label id="label-birth" contenteditable="true" style="font-size:0.6rem; color:var(--accent);" onblur="saveLabel('birth', this.innerText)">BIRTH_DATE_ORIGIN</label>
+            <input type="date" id="system-date-input" style="background:#000; color:#fff; border:1px solid #333; width:100%; padding:15px; margin-top:5px;" onchange="updateStartDate(this.value)">
+        </div>
+        <button id="btn-export" class="btn-style" contenteditable="true" onclick="exportData()" onblur="saveLabel('btnExport', this.innerText)">EXPORT_JSON</button>
+        <button id="btn-import" class="btn-style" contenteditable="true" onclick="document.getElementById('import-in').click()" onblur="saveLabel('btnImport', this.innerText)">IMPORT_JSON</button>
+        <input type="file" id="import-in" class="hidden" onchange="importData(this)">
+        <button id="btn-reset" class="btn-style" style="border-color:var(--accent); color:var(--accent);" contenteditable="true" onclick="resetSystem()" onblur="saveLabel('btnReset', this.innerText)">ERASE_ALL</button>
+        <div style="margin-top:30px; font-size:0.5rem; opacity:0.2; text-align:center;">GARA_SYSTEM_CORE_V7</div>
+    </div>
+
+    <div id="day-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3 id="day-title" style="color:var(--accent); margin-top:0;">DAY_LOG</h3>
+            <div id="day-missions-box" style="margin-bottom:20px;"></div>
+            <button id="btn-add-objective" class="btn-style" style="background:#222; color:#fff; border:none;" contenteditable="true" onclick="addDayM()" onblur="saveLabel('btnAddObj', this.innerText)">ADD_OBJECTIVE</button>
+            <button id="btn-sync" class="btn-style" style="background:var(--accent); color:#000; border:none;" contenteditable="true" onclick="closeDayModal()" onblur="saveLabel('btnSync', this.innerText)">SYNC_&_EXIT</button>
+        </div>
+    </div>
+
+    <script>
+        const TOTAL_DAYS = Math.floor(100 * 365.25);
+        let state = {
+            startDate: null,
+            dayMissions: {}, 
+            decadTrackers: [], // { name, count }
+            centumTrackers: [], 
+            zoom: 6,
+            labels: {
+                dateHeader: "SYSTEM_TIME", bp: "BLACKPOINTS",
+                tabGrid: "GRID", tabCycle: "CYCLES", tabLogs: "LOGS", tabSystem: "SYSTEM",
+                grid: "LIFE_GRID", btnToday: "TODAY", zoom: "ZOOM",
+                d10: "10_DAYS_MISSION", d100: "100_DAYS_MISSION",
+                logs: "LOGS_ARCHIVE", system: "CORE_SYSTEM",
+                birth: "BIRTH_DATE_ORIGIN", btnExport: "EXPORT_JSON", btnImport: "IMPORT_JSON",
+                btnReset: "ERASE_ALL", btnAddObj: "ADD_OBJECTIVE", btnSync: "SYNC_&_EXIT"
+            }
+        };
+
+        let activeDayIdx = null;
+
+        window.onload = () => { loadDB(); initCore(); initEditableUI(); };
+
+        function initCore() {
+            renderGrid(); renderAllTrackers(); renderGlobalLogs();
+            updateZoom(state.zoom); document.querySelector('.zoom-slider').value = state.zoom;
+            if(state.startDate) document.getElementById('system-date-input').value = state.startDate;
+            requestAnimationFrame(updateClock);
+        }
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('real-time').innerText = now.toLocaleTimeString('en-US', { hour12: false });
+            if (state.startDate) {
+                const start = new Date(state.startDate);
+                const end = new Date(start); end.setFullYear(start.getFullYear() + 100);
+                const diff = end - now;
+                const bp = diff > 0 ? Math.floor(diff / 1000) * 3 : 0;
+                document.getElementById('bp-counter').innerText = bp.toLocaleString('en-US');
+            }
+            requestAnimationFrame(updateClock);
+        }
+
+        function renderGrid() {
+            const grid = document.getElementById('main-grid'); grid.innerHTML = "";
+            if(!state.startDate) return;
+            const start = new Date(state.startDate); const now = new Date();
+            const currentIdx = Math.floor((now - start) / (1000 * 60 * 60 * 24));
+            const frag = document.createDocumentFragment();
+            for (let i = 0; i < TOTAL_DAYS; i++) {
+                const b = document.createElement('div'); b.className = 'day-block';
+                if (i < currentIdx) b.classList.add('passed');
+                if (i === currentIdx) b.classList.add('current');
+                if (state.dayMissions[i] && state.dayMissions[i].length > 0) b.classList.add('has-mission');
+                b.onclick = () => openDayModal(i); frag.appendChild(b);
+            }
+            grid.appendChild(frag);
+        }
+
+        function scrollToToday() {
+            const current = document.querySelector('.day-block.current');
+            if(current) current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function openDayModal(i) {
+            activeDayIdx = i; const start = new Date(state.startDate);
+            const d = new Date(start); d.setDate(start.getDate() + i);
+            document.getElementById('day-title').innerText = `DAY_${i} / ${d.toLocaleDateString('en-US').toUpperCase()}`;
+            document.getElementById('day-modal').classList.remove('hidden'); renderDayMissions();
+        }
+
+        function renderDayMissions() {
+            const box = document.getElementById('day-missions-box'); box.innerHTML = "";
+            const ms = state.dayMissions[activeDayIdx] || [];
+            ms.forEach((m, idx) => {
+                const row = document.createElement('div'); row.className = 'mission-item';
+                row.innerHTML = `<input type="checkbox" ${m.done ? 'checked' : ''} onchange="toggleDayM(${idx}, this.checked)">
+                    <textarea onchange="editDayM(${idx}, this.value)">${m.text}</textarea>
+                    <button style="background:none; border:none; color:red; cursor:pointer;" onclick="delDayM(${idx})">×</button>`;
+                box.appendChild(row);
+            });
+        }
+        function addDayM() {
+            if (!state.dayMissions[activeDayIdx]) state.dayMissions[activeDayIdx] = [];
+            state.dayMissions[activeDayIdx].push({ text: "", done: false }); renderDayMissions(); saveDB();
+        }
+        function toggleDayM(idx, val) { state.dayMissions[activeDayIdx][idx].done = val; saveDB(); renderGlobalLogs(); }
+        function editDayM(idx, val) { state.dayMissions[activeDayIdx][idx].text = val; saveDB(); renderGlobalLogs(); }
+        function delDayM(idx) { state.dayMissions[activeDayIdx].splice(idx, 1); if(!state.dayMissions[activeDayIdx].length) delete state.dayMissions[activeDayIdx]; renderDayMissions(); saveDB(); }
+        function closeDayModal() { document.getElementById('day-modal').classList.add('hidden'); renderGrid(); }
+
+        // --- CYCLE TRACKER LOGIC ---
+        function addCycleTracker(type) {
+            state[type + 'Trackers'].push({ name: "NEW_MISSION", count: 0 });
+            saveDB(); renderAllTrackers();
+        }
+
+        function renderAllTrackers() {
+            renderOneType('decad', 10);
+            renderOneType('centum', 100);
+        }
+
+        function renderOneType(type, max) {
+            const container = document.getElementById(type + '-trackers');
+            container.innerHTML = "";
+            state[type + 'Trackers'].forEach((t, i) => {
+                const card = document.createElement('div');
+                card.className = 'tracker-card';
+                
+                let gridHtml = '';
+                const cols = 10;
+                for(let j=0; j<max; j++) {
+                    gridHtml += `<div class="tracker-sq ${j < t.count ? 'filled' : ''}"></div>`;
+                }
+
+                card.innerHTML = `
+                    <div class="tracker-header">
+                        <span class="tracker-title" contenteditable="true" onblur="updateTrackerName('${type}', ${i}, this.innerText)">${t.name}</span>
+                        <div class="tracker-controls">
+                            <button class="tracker-btn" onclick="modifyTracker('${type}', ${i}, -1)">-</button>
+                            <span style="font-size:0.7rem; color:#fff; min-width:20px; text-align:center;">${t.count}</span>
+                            <button class="tracker-btn" onclick="modifyTracker('${type}', ${i}, 1)">+</button>
+                            <button class="tracker-btn" style="color:red;" onclick="deleteTracker('${type}', ${i})">×</button>
+                        </div>
+                    </div>
+                    <div class="tracker-grid" style="grid-template-columns: repeat(${cols}, 1fr);">
+                        ${gridHtml}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function modifyTracker(type, idx, delta) {
+            const max = type === 'decad' ? 10 : 100;
+            const t = state[type + 'Trackers'][idx];
+            t.count = Math.max(0, Math.min(max, t.count + delta));
+            saveDB(); renderAllTrackers();
+        }
+
+        function updateTrackerName(type, idx, name) {
+            state[type + 'Trackers'][idx].name = name;
+            saveDB();
+        }
+
+        function deleteTracker(type, idx) {
+            state[type + 'Trackers'].splice(idx, 1);
+            saveDB(); renderAllTrackers();
+        }
+
+        function renderGlobalLogs() {
+            const log = document.getElementById('global-log'); log.innerHTML = "";
+            let count = 0;
+            for (let day in state.dayMissions) {
+                state.dayMissions[day].forEach(m => {
+                    if (m.text.trim() === "") return; count++;
+                    const div = document.createElement('div'); div.style = "padding:10px; border-bottom:1px solid #111; font-size:0.7rem; display:flex; justify-content:space-between;";
+                    div.innerHTML = `<span>${m.done ? '✓ ' : '○ '} ${m.text}</span><span style="color:var(--accent)">DAY_${day}</span>`;
+                    log.appendChild(div);
+                });
+            }
+            if (count === 0) log.innerHTML = "<p style='opacity:0.2; font-size:0.6rem;'>NO_ENTRIES</p>";
+        }
+
+        function updateZoom(val) { state.zoom = val; document.documentElement.style.setProperty('--zoom', val + 'px'); saveDB(); }
+        function switchTab(t) {
+            document.querySelectorAll('.view-container').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('view-' + t).classList.add('active'); document.getElementById('tab-' + t).classList.add('active');
+        }
+
+        function saveLabel(key, val) { state.labels[key] = val; saveDB(); }
+        function initEditableUI() {
+            const idMap = {
+                dateHeader: 'real-date', bp: 'label-bp', tabGrid: 'tab-grid', tabCycle: 'tab-cycle',
+                tabLogs: 'tab-logs', tabSystem: 'tab-system', grid: 'label-grid', btnToday: 'btn-today',
+                zoom: 'label-zoom', d10: 'label-10d', d100: 'label-100d', logs: 'label-logs',
+                system: 'label-system', birth: 'label-birth', btnExport: 'btn-export',
+                btnImport: 'btn-import', btnReset: 'btn-reset', btnAddObj: 'btn-add-objective', btnSync: 'btn-sync'
+            };
+            for(let key in state.labels) { const el = document.getElementById(idMap[key]); if(el) el.innerText = state.labels[key]; }
+        }
+
+        function saveDB() { localStorage.setItem('GARA_INFINITE_v7', JSON.stringify(state)); }
+        function loadDB() { 
+            const d = localStorage.getItem('GARA_INFINITE_v7'); 
+            if (d) { 
+                const parsed = JSON.parse(d);
+                state = {...state, ...parsed}; 
+                if(!state.labels) state.labels = {}; 
+                if(!state.decadTrackers) state.decadTrackers = [];
+                if(!state.centumTrackers) state.centumTrackers = [];
+            }
+        }
+        function updateStartDate(val) { state.startDate = val; saveDB(); renderGrid(); }
+        function exportData() {
+            const b = new Blob([JSON.stringify(state)], {type: 'application/json'});
+            const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u;
+            a.download = `GARA_DATA_${new Date().toISOString().slice(0,10)}.json`; a.click();
+        }
+        function importData(i) {
+            const r = new FileReader(); r.onload = e => { state = JSON.parse(e.target.result); saveDB(); location.reload(); }; r.readAsText(i.files[0]);
+        }
+        function resetSystem() { if(confirm("RESET_SYSTEM?")) { localStorage.removeItem('GARA_INFINITE_v7'); location.reload(); } }
+    </script>
+</body>
+</html>
